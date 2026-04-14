@@ -105,6 +105,24 @@ teardown_file() {
 	assert_line --index 0 --regexp "one line"
 }
 
+@test "Streaming chunk flush keeps trailing rename metadata" {
+	run bash -lc '
+		fixture_dir="$1"
+		dsf="$2"
+
+		{
+			for _ in $(seq 1 24); do
+				head -n 4 "$fixture_dir/fixtures/file-rename.diff"
+			done
+			printf "Author: test\nDate: now\n"
+			printf "diff --git a/final-old b/final-new\nsimilarity index 100%%\nrename from final-old\nrename to final-new\n"
+		} | "$dsf" 2>&1 | perl -pe '"'"'s/\e\[[0-9;]*m//g'"'"'
+	' _ "$BATS_TEST_DIRNAME" "$diff_so_fancy"
+
+	refute_output --partial 'Use of uninitialized value $next'
+	assert_output --regexp 'renamed:.*final-old.*final-new'
+}
+
 @test "In 'git show' mode we highlight the commit (#398)" {
 	output=$( load_fixture "gitshow" | $diff_so_fancy | $ansi_reveal)
 	run printf "%s" "$output"

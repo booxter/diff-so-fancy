@@ -105,7 +105,14 @@ local $DiffHighlight::line_cb = sub {
 	# parseable chunks and have d-s-f do it's magic
 	if (@lines > 100) {
 		my @chunks = get_diff_chunks(\@lines);
-		@lines     = ();
+
+		# Keep the trailing chunk buffered until more input arrives. Mid-stream we
+		# cannot tell whether the last diff header block is complete yet.
+		if (@chunks > 1) {
+			@lines = @{ pop @chunks };
+		} else {
+			return;
+		}
 
 		foreach my $chunk (@chunks) {
 			do_dsf_stuff($chunk);
